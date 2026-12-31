@@ -6,3 +6,9 @@
 // ============================================================
 const SUPABASE_URL = "https://vsfxpsvmpibsdwlbcjhm.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_7mP4qAeYKy1Vnm1l4P3vHw_oCjCQymv";
+
+// ============================================================
+// WhatsApp que recebe os pedidos: 55 + DDD + número, só dígitos.
+// É o único lugar para trocar: o site inteiro usa este valor.
+// ============================================================
+const WHATSAPP_NUMBER = "5547999674451";

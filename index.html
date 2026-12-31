@@ -3,153 +3,211 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VendoVinhos</title>
+<title>VendoVinhos | Escolha a garrafa e peça pelo WhatsApp</title>
+<meta name="description" content="Tintos, blends e espumantes disponíveis agora. Escolha a garrafa e peça direto pelo WhatsApp.">
+<meta name="theme-color" content="#9e123a">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="VendoVinhos">
+<meta property="og:description" content="Escolha a garrafa e peça direto pelo WhatsApp.">
+<meta property="og:url" content="https://hudsonlenz.github.io/VendoVinhos/">
+<meta property="og:image" content="https://hudsonlenz.github.io/VendoVinhos/assets/compartilhar.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMiAzMic+CiAgPHJlY3Qgd2lkdGg9JzMyJyBoZWlnaHQ9JzMyJyByeD0nNicgZmlsbD0nI2Y3ZjRlZScvPgogIDxwYXRoIGQ9J00xMSA0aDEwbC0xIDlhNCA0IDAgMCAxLTMgMy45VjIzaDN2MkgxMnYtMmgzdi02LjFBNCA0IDAgMCAxIDEyIDEzeicgZmlsbD0nbm9uZScgc3Ryb2tlPScjMWIxODE1JyBzdHJva2Utd2lkdGg9JzEuNCcgc3Ryb2tlLWxpbmVqb2luPSdyb3VuZCcvPgogIDxwYXRoIGQ9J00xMS42IDZoOC44bC0uNSA0LjNIMTIuMXonIGZpbGw9JyM2YjFlMmInLz4KPC9zdmc+Cg==">
+<script>
+  // Aplica o tema antes de desenhar a página, para não piscar
+  try { const t = localStorage.getItem("vendovinhos-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sacramento&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gloock&family=Sacramento&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <h1 class="logo">VendoVinhos</h1>
-    <div class="topbar-right">
-      <span class="order-line">Faça o seu pedido: (47) 99967-4451</span>
-      <button id="themeToggle" class="theme-toggle" aria-label="Alternar tema escuro" title="Alternar tema">
-        <svg id="iconSun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"></circle><line x1="12" y1="1.5" x2="12" y2="4"></line><line x1="12" y1="20" x2="12" y2="22.5"></line><line x1="4.2" y1="4.2" x2="5.9" y2="5.9"></line><line x1="18.1" y1="18.1" x2="19.8" y2="19.8"></line><line x1="1.5" y1="12" x2="4" y2="12"></line><line x1="20" y1="12" x2="22.5" y2="12"></line><line x1="4.2" y1="19.8" x2="5.9" y2="18.1"></line><line x1="18.1" y1="5.9" x2="19.8" y2="4.2"></line></svg>
-        <svg id="iconMoon" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20.5 14.5a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"></path></svg>
-      </button>
-      <button id="staffToggle" class="staff-btn">Área da equipe</button>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-wa" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1-.2.3-.7.9-.8 1-.1.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.5-.9-.8-1.4-1.7-1.6-2-.1-.3 0-.4.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.3-.3.3-1 1-1 2.4 0 1.4 1 2.8 1.2 3 .1.2 2 3.1 5 4.3.7.3 1.2.5 1.7.6.7.2 1.3.2 1.8.1.6-.1 1.6-.7 1.9-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.5A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.2-.4-4.6-1.3l-.3-.2-3.1.9.9-3-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12zM3 3l18 18"/></symbol>
+  <symbol id="i-bottle" viewBox="0 0 64 120"><path d="M26 4h12v14c0 4 6 6 6 14v78a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6V32c0-8 6-10 6-14zM20 50h24v30H20"/></symbol>
+</svg>
+
+<a class="skip" href="#catalogo">Pular para os vinhos</a>
+
+<header class="hero">
+  <div class="topbar wrap">
+    <a class="logo" href="./">VendoVinhos</a>
+    <div class="topbar-actions">
+      <a class="top-link js-whatsapp" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg><span class="js-phone top-label"></span></a>
+      <button id="themeToggle" class="top-link" type="button" aria-label="Alternar tema claro e escuro" title="Alternar tema"><svg class="ico" aria-hidden="true"><use href="#i-theme"/></svg></button>
+      <button id="staffToggle" class="top-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg><span id="staffLabel" class="top-label">Área da equipe</span></button>
     </div>
   </div>
-  <div class="rule"></div>
+  <div class="hero-body wrap">
+    <div class="hero-text">
+      <h1>Escolha a garrafa e peça pelo WhatsApp</h1>
+      <p id="heroSummary">Toque em Pedir e a conversa já abre com o nome do vinho escrito.</p>
+      <a class="hero-cta" href="#catalogo">Ver os vinhos</a>
+    </div>
+    <div class="hero-bottles">
+      <a class="hero-bottle" href="#vinho-53feb527-1c92-481c-a9a8-e7751d52b5f7" data-wine="53feb527-1c92-481c-a9a8-e7751d52b5f7" aria-label="Ver El Enemigo Malbec"><img src="assets/el-enemigo.webp" width="182" height="900" alt=""></a>
+      <a class="hero-bottle" href="#vinho-503330c6-541e-4b78-8929-1ba081af88a0" data-wine="503330c6-541e-4b78-8929-1ba081af88a0" aria-label="Ver Vallado Três Melros Tinto Douro"><img src="assets/vallado.webp" width="184" height="900" alt=""></a>
+      <a class="hero-bottle" href="#vinho-d8e90822-669d-41f3-9122-2492c23d840b" data-wine="d8e90822-669d-41f3-9122-2492c23d840b" aria-label="Ver Finca El Origen Andes Blend"><img src="assets/andes-blend.webp" width="192" height="900" alt=""></a>
+      <a class="hero-bottle" href="#vinho-fcdd1057-bbc4-450c-bbd8-d0dfb3d932b4" data-wine="fcdd1057-bbc4-450c-bbd8-d0dfb3d932b4" aria-label="Ver Uccardi Concreto Malbec"><img src="assets/concreto.webp" width="219" height="900" alt=""></a>
+      <a class="hero-bottle" href="#vinho-f11c4072-1a1c-49c8-ba6b-67a34e2cc87d" data-wine="f11c4072-1a1c-49c8-ba6b-67a34e2cc87d" aria-label="Ver Andeluna Pasionado Malbec"><img src="assets/pasionado.webp" width="217" height="900" alt=""></a>
+    </div>
+  </div>
 </header>
 
-<main>
-  <div class="controls">
-    <input id="searchInput" type="text" placeholder="Buscar por nome, uva ou safra..." class="search-input">
-    <div id="filterChips" class="filter-chips"></div>
-    <button id="addWineBtn" class="staff-btn add-wine-btn hidden">+ Adicionar vinho</button>
+<div id="staffBar" class="staff-bar hidden">
+  <div class="wrap">
+    <span>Modo equipe. Aqui aparecem também os vinhos ocultos e esgotados.</span>
+    <button id="addWineBtn" class="btn btn-solid" type="button">Adicionar vinho</button>
+  </div>
+</div>
+
+<main id="catalogo">
+  <div class="toolbar">
+    <div class="wrap">
+      <div class="search">
+        <svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="searchInput" type="search" placeholder="Buscar" aria-label="Buscar vinhos" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div id="filterChips" class="chips" role="group" aria-label="Filtrar por tipo"></div>
+      <select id="sortSelect" class="sort" aria-label="Ordenar vinhos">
+        <option value="carta">Ordem da carta</option>
+        <option value="menor">Menor preço</option>
+        <option value="maior">Maior preço</option>
+        <option value="nome">Nome, de A a Z</option>
+      </select>
+    </div>
   </div>
 
-  <div id="wineGrid" class="wine-grid">
-    <p class="loading">Carregando carta de vinhos…</p>
+  <div class="wrap">
+    <p id="resultCount" class="result-count" role="status"></p>
+    <div id="wineGrid" class="grid"></div>
   </div>
 </main>
 
+<section class="ask">
+  <div class="wrap">
+    <h2>Não achou o vinho que procura?</h2>
+    <p>Conte o que você gosta de beber ou para qual ocasião é. A gente responde pelo WhatsApp.</p>
+    <a class="ask-cta js-whatsapp" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>Conversar no WhatsApp</a>
+  </div>
+</section>
+
 <footer class="footer">
-  <p>VendoVinhos</p>
+  <div class="wrap">
+    <span class="logo">VendoVinhos</span>
+    <a class="js-whatsapp js-phone" target="_blank" rel="noopener"></a>
+    <p>Venda proibida para menores de 18 anos. Beba com moderação.</p>
+  </div>
 </footer>
 
-<!-- Login modal -->
-<div id="loginModal" class="modal-overlay hidden">
-  <div class="modal">
-    <button class="modal-close" id="closeLogin">&times;</button>
-    <h2>Área da equipe</h2>
-    <p class="modal-sub">Entre para marcar vinhos como vendidos.</p>
-    <form id="loginForm">
-      <label>E-mail</label>
-      <input type="email" id="loginEmail" required autocomplete="username">
-      <label>Senha</label>
-      <div class="password-wrap">
-        <input type="password" id="loginPassword" required autocomplete="current-password">
-        <button type="button" id="togglePassword" class="toggle-password" aria-label="Mostrar senha">Mostrar</button>
-      </div>
-      <p id="loginError" class="error-text hidden"></p>
-      <button type="submit" class="primary-btn">Entrar</button>
-    </form>
+<!-- Detalhes do vinho -->
+<dialog id="detail" class="detail" aria-labelledby="detailName">
+  <button class="close-btn" type="button" data-close aria-label="Fechar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <div class="detail-media">
+    <div id="detailStage" class="stage"><img id="detailImg" alt="" draggable="false"></div>
+    <button id="detailPrev" class="nav-btn prev" type="button" aria-label="Foto anterior"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <button id="detailNext" class="nav-btn next" type="button" aria-label="Próxima foto"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <div id="detailThumbs" class="thumbs"></div>
   </div>
-</div>
-
-<!-- Sale confirmation modal -->
-<div id="saleModal" class="modal-overlay hidden">
-  <div class="modal">
-    <button class="modal-close" id="closeSale">&times;</button>
-    <h2 id="saleWineName">Registrar venda</h2>
-    <p class="modal-sub">Confirme a saída de estoque.</p>
-    <form id="saleForm">
-      <label>Quantidade vendida</label>
-      <input type="number" id="saleQty" min="1" value="1" required>
-      <p class="stock-hint" id="saleStockHint"></p>
-      <button type="submit" class="primary-btn">Confirmar venda</button>
-    </form>
-  </div>
-</div>
-
-<!-- Edit wine modal -->
-<div id="editModal" class="modal-overlay hidden">
-  <div class="modal modal-wide">
-    <button class="modal-close" id="closeEdit">&times;</button>
-    <h2 id="editModalTitle">Editar vinho</h2>
-    <p class="modal-sub" id="editModalSub">Altere as informações e/ou a foto do anúncio.</p>
-    <form id="editForm">
-      <label>Nome</label>
-      <input type="text" id="editName" required>
-
-      <label>Safra</label>
-      <input type="text" id="editVintage" placeholder="ex: 2022">
-
-      <label>Categoria</label>
-      <input type="text" id="editCategory" required>
-
-      <label>Descrição</label>
-      <textarea id="editDescription" rows="4"></textarea>
-
-      <label>Preço (R$)</label>
-      <input type="number" step="0.01" id="editPrice" required>
-
-      <label>Estoque</label>
-      <input type="number" id="editStock" min="0" required>
-
-      <label>Fotos da garrafa</label>
-      <div id="editPhotosGrid" class="edit-photos-grid"></div>
-      <input type="file" id="editImageFile" accept="image/*,.heic,.heif" multiple>
-      <p class="stock-hint" id="editImageStatus"></p>
-
-      <p id="editError" class="error-text hidden"></p>
-      <button type="submit" class="primary-btn">Salvar alterações</button>
-    </form>
-  </div>
-</div>
-
-<!-- Lightbox: foto ampliada + detalhes do vinho -->
-<div id="lightbox" class="lightbox hidden">
-  <button id="closeLightbox" class="lightbox-close">&times;</button>
-  <div id="lightboxContent" class="lightbox-content">
-    <div class="lightbox-media">
-      <button id="lightboxPrev" class="lightbox-nav lightbox-nav-prev hidden" aria-label="Foto anterior">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-      </button>
-      <div id="lightboxStage" class="lightbox-stage">
-        <img id="lightboxImg" src="" alt="" draggable="false">
-      </div>
-      <button id="lightboxNext" class="lightbox-nav lightbox-nav-next hidden" aria-label="Próxima foto">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-      </button>
-      <div id="lightboxThumbs" class="lightbox-thumbs hidden"></div>
-      <div id="lightboxCounter" class="lightbox-counter"></div>
-    </div>
-    <div class="lightbox-info">
-      <p id="lightboxCategory" class="lightbox-category"></p>
-      <h2 id="lightboxName" class="lightbox-wine-name"></h2>
-      <p id="lightboxDesc" class="lightbox-wine-desc"></p>
-      <p id="lightboxPrice" class="lightbox-wine-price"></p>
-      <a id="lightboxWhatsapp" class="whatsapp-btn" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.4-.1-.6.1-.2.3-.7.9-.8 1-.1.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.5-.9-.8-1.4-1.7-1.6-2-.1-.3 0-.4.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.2-.4.1-.2 0-.3 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.3-.3.3-1 1-1 2.4 0 1.4 1 2.8 1.2 3 .1.2 2 3.1 5 4.3.7.3 1.2.5 1.7.6.7.2 1.3.2 1.8.1.6-.1 1.6-.7 1.9-1.3.2-.6.2-1.1.2-1.3-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.5A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.2-.4-4.6-1.3l-.3-.2-3.1.9.9-3-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>
-        Reservar no WhatsApp
-      </a>
+  <div class="detail-info">
+    <h2 id="detailName" tabindex="-1" autofocus></h2>
+    <p id="detailMeta" class="detail-meta"></p>
+    <p id="detailDesc" class="detail-desc"></p>
+    <div class="detail-buy">
+      <p id="detailPrice" class="detail-price"></p>
+      <a id="detailWhatsapp" class="btn btn-wa" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>Pedir pelo WhatsApp</a>
+      <p class="hint">A mensagem já vai com o nome do vinho e o preço.</p>
     </div>
   </div>
-</div>
+</dialog>
 
-<div id="toast" class="toast hidden"></div>
+<!-- Login -->
+<dialog id="loginModal" class="modal" aria-labelledby="loginTitle">
+  <button class="close-btn" type="button" data-close aria-label="Fechar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <h2 id="loginTitle">Área da equipe</h2>
+  <p class="hint">Entre para registrar vendas e editar o catálogo.</p>
+  <form id="loginForm">
+    <label for="loginEmail">E-mail</label>
+    <input type="email" id="loginEmail" required autocomplete="username">
+    <label for="loginPassword">Senha</label>
+    <div class="password">
+      <input type="password" id="loginPassword" required autocomplete="current-password">
+      <button type="button" id="togglePassword" aria-label="Mostrar senha">Mostrar</button>
+    </div>
+    <p id="loginError" class="error hidden" role="alert"></p>
+    <button type="submit" class="btn btn-solid">Entrar</button>
+  </form>
+</dialog>
 
-<div class="cursor-dot"></div>
+<!-- Registrar venda -->
+<dialog id="saleModal" class="modal" aria-labelledby="saleTitle">
+  <button class="close-btn" type="button" data-close aria-label="Fechar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <h2 id="saleTitle">Registrar venda</h2>
+  <p id="saleWineName" class="hint"></p>
+  <form id="saleForm">
+    <label for="saleQty">Quantidade vendida</label>
+    <input type="number" id="saleQty" min="1" value="1" required inputmode="numeric">
+    <p class="hint" id="saleStockHint"></p>
+    <p id="saleError" class="error hidden" role="alert"></p>
+    <button type="submit" class="btn btn-solid">Confirmar venda</button>
+  </form>
+</dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<!-- Adicionar ou editar vinho -->
+<dialog id="editModal" class="modal modal-wide" aria-labelledby="editModalTitle">
+  <button class="close-btn" type="button" data-close aria-label="Fechar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <h2 id="editModalTitle">Editar vinho</h2>
+  <form id="editForm">
+    <label for="editName">Nome</label>
+    <input type="text" id="editName" required>
+    <div class="pair">
+      <div>
+        <label for="editVintage">Safra</label>
+        <input type="text" id="editVintage" placeholder="ex: 2022" inputmode="numeric">
+      </div>
+      <div>
+        <label for="editCategory">Tipo</label>
+        <input type="text" id="editCategory" required list="categoryList">
+        <datalist id="categoryList"></datalist>
+      </div>
+    </div>
+    <label for="editDescription">Descrição</label>
+    <textarea id="editDescription" rows="4"></textarea>
+    <div class="pair">
+      <div>
+        <label for="editPrice">Preço (R$)</label>
+        <input type="number" step="0.01" min="0" id="editPrice" required inputmode="decimal">
+      </div>
+      <div>
+        <label for="editStock">Estoque</label>
+        <input type="number" id="editStock" min="0" required inputmode="numeric">
+      </div>
+    </div>
+    <label for="editImageFile">Fotos da garrafa</label>
+    <div id="editPhotosGrid" class="edit-photos"></div>
+    <input type="file" id="editImageFile" accept="image/*,.heic,.heif" multiple>
+    <p class="hint" id="editImageStatus" role="status"></p>
+    <p id="editError" class="error hidden" role="alert"></p>
+    <button type="submit" class="btn btn-solid">Salvar alterações</button>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<script src="config.js?v=2" defer></script>
+<script src="app.js?v=2" defer></script>
 </body>
 </html>
