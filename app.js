@@ -576,6 +576,29 @@ function isHeic(file) {
     file.type === "image/heic" || file.type === "image/heif";
 }
 
+// Fotos de câmera têm vários MB e gastam a cota de tráfego do Supabase a cada visita ao catálogo
+const MAX_PHOTO_SIDE = 1600;
+
+async function shrinkPhoto(photo) {
+  try {
+    const bitmap = await createImageBitmap(photo.file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // JPEG não tem transparência
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    if (blob && blob.size < photo.file.size) return { file: blob, contentType: "image/jpeg", ext: "jpg" };
+  } catch (err) {
+    console.error(err);
+  }
+  return photo; // não deu para reduzir: envia a original
+}
+
 function renderEditPhotos() {
   editPhotosGrid.innerHTML = editPhotos.map((p, i) => `
     <div class="edit-photo-thumb">
@@ -701,11 +724,12 @@ editForm.addEventListener("submit", async (e) => {
         imageUrls.push(photo.url);
         continue;
       }
-      const path = `${editTargetWine.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${photo.ext}`;
+      const upload = await shrinkPhoto(photo);
+      const path = `${editTargetWine.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${upload.ext}`;
       const { error: uploadError } = await client
         .storage
         .from("wine-photos")
-        .upload(path, photo.file, { upsert: true, contentType: photo.contentType });
+        .upload(path, upload.file, { upsert: true, contentType: upload.contentType, cacheControl: "31536000" });
 
       if (uploadError) throw uploadError;
 
