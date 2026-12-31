@@ -1,93 +1,86 @@
 const { createClient } = supabase;
 const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
 
-// ---------- Tema claro/escuro ----------
-const THEME_STORAGE_KEY = "vendovinhos-theme";
-const themeToggle = document.getElementById("themeToggle");
-const iconSun = document.getElementById("iconSun");
-const iconMoon = document.getElementById("iconMoon");
+// ---------- Utilidades ----------
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme);
-  iconSun.classList.toggle("hidden", theme === "dark");
-  iconMoon.classList.toggle("hidden", theme !== "dark");
-  localStorage.setItem(THEME_STORAGE_KEY, theme);
+// Ignora acentos e maiúsculas, para "cuvee" encontrar "Cuvée"
+const normalize = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const formatPrice = price => `R$ ${Number(price).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const roundPrice = price => `R$ ${Math.round(price).toLocaleString("pt-BR")}`;
+const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// "N/A" é como a equipe marca vinhos sem safra
+function vintageOf(w) {
+  const v = (w.vintage || "").trim();
+  return /^(n\/?a|-)?$/i.test(v) ? "" : v;
 }
 
-function initTheme() {
-  const saved = localStorage.getItem(THEME_STORAGE_KEY);
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  applyTheme(saved || (prefersDark ? "dark" : "light"));
+const wineLabel = w => [w.name.trim(), vintageOf(w)].filter(Boolean).join(" ");
+
+// Lista de fotos, com fallback para a coluna antiga image_url
+function getImages(w) {
+  if (Array.isArray(w.image_urls) && w.image_urls.length > 0) return w.image_urls;
+  return w.image_url ? [w.image_url] : [];
 }
 
-themeToggle.addEventListener("click", () => {
-  const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-  applyTheme(current === "dark" ? "light" : "dark");
+let toastTimer;
+function showToast(msg) {
+  const toast = $("toast");
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+// ---------- WhatsApp ----------
+const whatsappLink = message => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+const orderLink = w =>
+  whatsappLink(`Olá! Quero pedir o vinho ${wineLabel(w)} (${formatPrice(w.price)}). Ainda está disponível?`);
+
+document.querySelectorAll(".js-whatsapp").forEach(a => {
+  a.href = whatsappLink("Olá! Vim pelo site VendoVinhos e quero ajuda para escolher um vinho.");
+});
+document.querySelectorAll(".js-phone").forEach(el => {
+  el.textContent = WHATSAPP_NUMBER.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 });
 
-initTheme();
+// ---------- Tema claro/escuro ----------
+$("themeToggle").addEventListener("click", () => {
+  const root = document.documentElement;
+  const current = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  root.dataset.theme = current === "dark" ? "light" : "dark";
+  try { localStorage.setItem("vendovinhos-theme", root.dataset.theme); } catch { /* navegação privada */ }
+});
 
+// ---------- Janelas ----------
+document.querySelectorAll("dialog").forEach(dialog => {
+  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+});
+// Clicar fora fecha as janelas em que não há nada digitado a perder
+["detail", "loginModal"].forEach(id => {
+  let pressedOutside = false;
+  $(id).addEventListener("pointerdown", e => { pressedOutside = e.target === $(id); });
+  $(id).addEventListener("click", e => { if (pressedOutside && e.target === $(id)) $(id).close(); });
+});
+
+// ---------- Catálogo ----------
 let wines = [];
 let currentUser = null;
 let activeCategory = "Todos";
+let loadState = "loading"; // loading | ready | error
 
-const grid = document.getElementById("wineGrid");
-const searchInput = document.getElementById("searchInput");
-const filterChips = document.getElementById("filterChips");
-const staffToggle = document.getElementById("staffToggle");
-const addWineBtn = document.getElementById("addWineBtn");
+const grid = $("wineGrid");
+const searchInput = $("searchInput");
+const filterChips = $("filterChips");
+const sortSelect = $("sortSelect");
+const addWineBtn = $("addWineBtn");
 
-const loginModal = document.getElementById("loginModal");
-const loginForm = document.getElementById("loginForm");
-const loginError = document.getElementById("loginError");
-
-const saleModal = document.getElementById("saleModal");
-const saleForm = document.getElementById("saleForm");
-const saleWineName = document.getElementById("saleWineName");
-const saleQty = document.getElementById("saleQty");
-const saleStockHint = document.getElementById("saleStockHint");
-let saleTargetWine = null;
-
-const toast = document.getElementById("toast");
-
-function showToast(msg) {
-  toast.textContent = msg;
-  toast.classList.remove("hidden");
-  setTimeout(() => toast.classList.add("hidden"), 2600);
-}
-
-function bottlePlaceholderSVG() {
-  return `<svg class="bottle-icon" viewBox="0 0 64 120" xmlns="http://www.w3.org/2000/svg">
-    <path d="M26 4h12v14c0 4 6 6 6 14v78a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6V32c0-8 6-10 6-14V4z"
-      fill="none" stroke="#1b1815" stroke-width="2"/>
-    <rect x="22" y="46" width="20" height="30" fill="#1b1815" opacity="0.12"/>
-  </svg>`;
-}
-
-function flutePlaceholderSVG() {
-  return `<svg class="bottle-icon" viewBox="0 0 64 120" xmlns="http://www.w3.org/2000/svg">
-    <path d="M20 8h24l-4.5 38c-1 9-7.5 15.5-9.5 15.5s-8.5-6.5-9.5-15.5z"
-      fill="none" stroke="#1b1815" stroke-width="2" stroke-linejoin="round"/>
-    <line x1="32" y1="61.5" x2="32" y2="100" stroke="#1b1815" stroke-width="2"/>
-    <line x1="32" y1="100" x2="32" y2="108" stroke="#1b1815" stroke-width="2"/>
-    <line x1="17" y1="108" x2="47" y2="108" stroke="#1b1815" stroke-width="2"/>
-    <circle cx="27" cy="20" r="1.3" fill="#1b1815" opacity="0.3"/>
-    <circle cx="36" cy="26" r="1" fill="#1b1815" opacity="0.3"/>
-    <circle cx="29" cy="33" r="1" fill="#1b1815" opacity="0.3"/>
-    <circle cx="33" cy="42" r="0.9" fill="#1b1815" opacity="0.3"/>
-  </svg>`;
-}
-
-function isEspumante(w) {
-  return (w.category || "").toLowerCase().includes("espumante");
-}
-
-// Retorna a lista de fotos de um vinho, com fallback pra coluna antiga image_url
-function getImages(w) {
-  if (Array.isArray(w.image_urls) && w.image_urls.length > 0) return w.image_urls;
-  if (w.image_url) return [w.image_url];
-  return [];
-}
+const visibleWines = () => currentUser ? wines : wines.filter(w => w.stock > 0 && !w.hidden);
+const categories = () => [...new Set(visibleWines().map(w => w.category))];
 
 async function loadWines() {
   const { data, error } = await client
@@ -95,65 +88,190 @@ async function loadWines() {
     .select("*")
     .order("sort_order", { ascending: true });
 
-  if (error) {
-    grid.innerHTML = `<p class="loading">Não foi possível carregar o catálogo. Verifique as credenciais em config.js.</p>`;
-    console.error(error);
-    return;
-  }
-  wines = data;
+  if (error) console.error(error);
+  loadState = error ? "error" : "ready";
+  if (!error) wines = data;
+  renderAll();
+  if (!error) syncDetailWithUrl();
+}
+
+function renderAll() {
   buildFilterChips();
+  renderHero();
   renderGrid();
 }
 
-function buildFilterChips() {
-  const categories = ["Todos", ...new Set(wines.map(w => w.category))];
-  filterChips.innerHTML = categories
-    .map(c => `<button class="chip ${c === activeCategory ? "active" : ""}" data-cat="${c}">${c}</button>`)
-    .join("");
-  filterChips.querySelectorAll(".chip").forEach(chip => {
-    chip.addEventListener("click", () => {
-      activeCategory = chip.dataset.cat;
-      buildFilterChips();
-      renderGrid();
-    });
+function renderHero() {
+  const list = visibleWines();
+  if (loadState !== "ready" || list.length === 0) return;
+  const prices = list.map(w => Number(w.price));
+  const min = roundPrice(Math.min(...prices));
+  const max = roundPrice(Math.max(...prices));
+  const count = list.length === 1 ? "1 rótulo disponível" : `${list.length} rótulos disponíveis`;
+  $("heroSummary").textContent =
+    `${count}, ${min === max ? `por ${min}` : `de ${min} a ${max}`}. Toque em Pedir e a conversa já abre com o nome do vinho escrito.`;
+
+  // A garrafa some da abertura quando o vinho sai do catálogo
+  document.querySelectorAll(".hero-bottle").forEach(a => {
+    a.classList.toggle("hidden", !list.some(w => w.id === a.dataset.wine));
   });
+}
+
+function buildFilterChips() {
+  const list = visibleWines();
+  const names = categories();
+  if (activeCategory !== "Todos" && !names.includes(activeCategory)) activeCategory = "Todos";
+  const count = c => c === "Todos" ? list.length : list.filter(w => w.category === c).length;
+  filterChips.innerHTML = list.length === 0 ? "" : ["Todos", ...names].map(c => `
+    <button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === activeCategory}">
+      ${esc(c)} <span>${count(c)}</span>
+    </button>`).join("");
+}
+
+filterChips.addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  activeCategory = chip.dataset.cat;
+  filterChips.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === chip));
+  chip.scrollIntoView({ block: "nearest", inline: "center" });
+  renderGrid();
+  scrollToResults();
+});
+
+// Com a barra presa no topo, um filtro novo precisa mostrar o começo da lista
+function scrollToResults() {
+  const top = $("catalogo").getBoundingClientRect().top;
+  if (top < 0) window.scrollBy({ top });
+}
+
+function filteredWines() {
+  const words = normalize(searchInput.value).split(/\s+/).filter(Boolean);
+  const list = visibleWines().filter(w => {
+    if (activeCategory !== "Todos" && w.category !== activeCategory) return false;
+    const text = normalize([w.name, vintageOf(w), w.category, w.description].join(" "));
+    return words.every(word => text.includes(word));
+  });
+  const order = {
+    menor: (a, b) => a.price - b.price,
+    maior: (a, b) => b.price - a.price,
+    nome: (a, b) => a.name.localeCompare(b.name, "pt-BR"),
+  }[sortSelect.value];
+  return order ? list.sort(order) : list;
 }
 
 function renderGrid() {
-  const term = searchInput.value.trim().toLowerCase();
-  const filtered = wines.filter(w => {
-    const matchesCat = activeCategory === "Todos" || w.category === activeCategory;
-    const matchesTerm = !term ||
-      w.name.toLowerCase().includes(term) ||
-      (w.vintage || "").toLowerCase().includes(term) ||
-      w.category.toLowerCase().includes(term);
-    return matchesCat && matchesTerm;
-  });
+  const count = $("resultCount");
+  grid.setAttribute("aria-busy", loadState === "loading");
 
-  if (filtered.length === 0) {
-    grid.innerHTML = `<p class="loading">Nenhum vinho encontrado.</p>`;
+  if (loadState === "loading") {
+    count.textContent = "Carregando os vinhos…";
+    grid.innerHTML = `<div class="card skeleton" aria-hidden="true"><div class="photo"></div><i></i><i></i></div>`.repeat(8);
     return;
   }
 
-  grid.innerHTML = filtered.map(renderCard).join("");
+  if (loadState === "error") {
+    count.textContent = "";
+    grid.innerHTML = `
+      <div class="empty">
+        <h2>Não foi possível carregar os vinhos</h2>
+        <p>Confira sua conexão e tente de novo, ou peça a lista pelo WhatsApp.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-solid" data-action="retry">Tentar de novo</button>
+          <a class="btn btn-wa" target="_blank" rel="noopener" href="${whatsappLink("Olá! O catálogo do site não abriu para mim. Quais vinhos estão disponíveis?")}">${icon("wa")}Pedir a lista</a>
+        </div>
+      </div>`;
+    return;
+  }
 
-  filtered.forEach(w => {
-    const sellBtn = grid.querySelector(`.sell-btn[data-id="${w.id}"]`);
-    if (sellBtn) sellBtn.addEventListener("click", () => openSaleModal(w));
-    const editBtn = grid.querySelector(`.edit-btn[data-id="${w.id}"]`);
-    if (editBtn) editBtn.addEventListener("click", () => openEditModal(w));
-    const visBtn = grid.querySelector(`.visibility-btn[data-id="${w.id}"]`);
-    if (visBtn) visBtn.addEventListener("click", () => toggleHidden(w));
+  const list = filteredWines();
+  if (list.length === 0) {
+    const term = searchInput.value.trim();
+    count.textContent = "Nenhum vinho encontrado";
+    grid.innerHTML = visibleWines().length === 0 ? `
+      <div class="empty">
+        <h2>Nenhum vinho disponível agora</h2>
+        <p>Chame no WhatsApp para saber quando chegam as próximas garrafas.</p>
+      </div>` : `
+      <div class="empty">
+        <h2>${term ? `Nada por aqui com “${esc(term)}”` : "Nada por aqui com esse filtro"}</h2>
+        <p>Veja todos os rótulos ou pergunte direto para a gente.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-solid" data-action="clear">Ver todos os vinhos</button>
+          ${term ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(`Olá! Procurei por "${term}" no site e não encontrei. Vocês conseguem esse vinho?`))}">${icon("wa")}Perguntar no WhatsApp</a>` : ""}
+        </div>
+      </div>`;
+    return;
+  }
 
-    const cardEl = grid.querySelector(`.wine-card[data-id="${w.id}"]`);
-    if (cardEl) {
-      cardEl.addEventListener("click", (e) => {
-        if (e.target.closest(".staff-controls")) return;
-        openLightbox(w);
-      });
-    }
-  });
+  count.textContent = list.length === 1 ? "1 vinho" : `${list.length} vinhos`;
+  grid.innerHTML = list.map(renderCard).join("");
 }
+
+function renderCard(w, index) {
+  const isOut = w.stock <= 0;
+  const images = getImages(w);
+  const label = esc(wineLabel(w));
+  const meta = [w.category, vintageOf(w)].filter(Boolean).map(esc).join(", ");
+
+  // Estoque e visibilidade só aparecem para quem está logado
+  const badges = currentUser ? [
+    isOut && "Esgotado",
+    !isOut && w.stock <= 2 && "Últimas unidades",
+    w.hidden && "Oculto do público",
+  ].filter(Boolean).map(b => `<span>${b}</span>`).join("") : "";
+
+  const actions = currentUser ? `
+    <div class="staff">
+      <span class="stock">Estoque: ${esc(w.stock)}</span>
+      <button type="button" class="btn btn-solid" data-action="sell" ${isOut ? "disabled" : ""}>${isOut ? "Sem estoque" : "Marcar venda"}</button>
+      <button type="button" class="btn btn-line" data-action="edit" aria-label="Editar ${label}">Editar</button>
+      <button type="button" class="btn btn-line btn-icon" data-action="visibility"
+        aria-label="${w.hidden ? "Mostrar ao público" : "Esconder do público"}" title="${w.hidden ? "Mostrar ao público" : "Esconder do público"}">${icon(w.hidden ? "eye-off" : "eye")}</button>
+    </div>` : `
+    <a class="btn btn-wa" href="${esc(orderLink(w))}" target="_blank" rel="noopener" aria-label="Pedir ${label} pelo WhatsApp">${icon("wa")}Pedir</a>`;
+
+  return `
+  <article class="card${currentUser && (isOut || w.hidden) ? " is-off" : ""}" data-id="${esc(w.id)}">
+    <div class="photo">
+      ${images.length > 0
+        ? `<img src="${esc(images[0])}" alt="" width="400" height="600" decoding="async" ${index < 4 ? "" : `loading="lazy"`}>`
+        : `<svg class="no-photo" aria-hidden="true"><use href="#i-bottle"/></svg>`}
+      ${badges ? `<div class="badges">${badges}</div>` : ""}
+    </div>
+    <h3><button type="button" class="open" data-action="open">${esc(w.name)}</button></h3>
+    <p class="meta">${meta}</p>
+    <p class="desc">${esc(w.description)}</p>
+    <p class="price">${formatPrice(w.price)}</p>
+    ${actions}
+  </article>`;
+}
+
+grid.addEventListener("click", e => {
+  const action = e.target.closest("[data-action]")?.dataset.action;
+  if (!action) return;
+  if (action === "retry") {
+    loadState = "loading";
+    renderGrid();
+    loadWines();
+    return;
+  }
+  if (action === "clear") {
+    searchInput.value = "";
+    activeCategory = "Todos";
+    buildFilterChips();
+    renderGrid();
+    return;
+  }
+  const wine = wines.find(w => w.id === e.target.closest(".card").dataset.id);
+  if (!wine) return;
+  if (action === "open") goToWine(wine);
+  if (action === "sell") openSaleModal(wine);
+  if (action === "edit") openEditModal(wine);
+  if (action === "visibility") toggleHidden(wine);
+});
+
+searchInput.addEventListener("input", () => { renderGrid(); scrollToResults(); });
+sortSelect.addEventListener("change", () => { renderGrid(); scrollToResults(); });
 
 async function toggleHidden(wine) {
   const newHidden = !wine.hidden;
@@ -168,64 +286,18 @@ async function toggleHidden(wine) {
     return;
   }
   wine.hidden = newHidden;
-  renderGrid();
+  renderAll();
   showToast(newHidden ? "Anúncio escondido do público." : "Anúncio visível para o público novamente.");
 }
 
-function renderCard(w) {
-  const isOut = w.stock <= 0;
-  const lowStock = !isOut && w.stock <= 2;
-  const priceStr = Number(w.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-  const showStockHints = !!currentUser; // estoque só aparece pra quem está logado
-  const images = getImages(w);
-
-  const eyeOpenSVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
-  const eyeOffSVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a20.3 20.3 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
-
-  return `
-  <div class="wine-card" data-id="${w.id}">
-    <div class="bottle-wrap">
-      ${images.length > 0
-        ? `<img src="${images[0]}" alt="${w.name}" class="bottle-photo" data-id="${w.id}">`
-        : (isEspumante(w) ? flutePlaceholderSVG() : bottlePlaceholderSVG())}
-      ${isEspumante(w) ? `<div class="espumante-badge">✨ Espumante</div>` : ""}
-      ${images.length > 1 ? `<div class="photo-count-badge">${images.length} fotos</div>` : ""}
-      ${showStockHints && isOut ? `<div class="stamp">Esgotado</div>` : ""}
-      ${showStockHints && lowStock ? `<div class="low-stock-badge">Últimas unidades</div>` : ""}
-      ${showStockHints && w.hidden ? `<div class="hidden-badge">Oculto do público</div>` : ""}
-    </div>
-    <h3 class="wine-name">${w.name}${w.vintage ? " " + w.vintage : ""}</h3>
-    <p class="wine-vintage">${w.category}</p>
-    <p class="wine-desc">${w.description || ""}</p>
-    <p class="wine-price">R$ ${priceStr}</p>
-    <div class="staff-controls ${currentUser ? "visible" : ""}">
-      <span class="stock-count">Estoque: ${w.stock}</span>
-      <button class="icon-btn visibility-btn" data-id="${w.id}" title="${w.hidden ? "Reexibir para o público" : "Esconder do público"}">
-        ${w.hidden ? eyeOffSVG : eyeOpenSVG}
-      </button>
-      <button class="edit-btn" data-id="${w.id}">Editar</button>
-      <button class="sell-btn" data-id="${w.id}" ${isOut ? "disabled" : ""}>
-        ${isOut ? "Sem estoque" : "Marcar venda"}
-      </button>
-    </div>
-  </div>`;
-}
-
-// ---------- Lightbox (com detalhes do vinho e navegação) ----------
-const lightbox = document.getElementById("lightbox");
-const lightboxContent = document.getElementById("lightboxContent");
-const lightboxImg = document.getElementById("lightboxImg");
-const lightboxStage = document.getElementById("lightboxStage");
-const lightboxCounter = document.getElementById("lightboxCounter");
-const lightboxPrev = document.getElementById("lightboxPrev");
-const lightboxNext = document.getElementById("lightboxNext");
-const lightboxThumbs = document.getElementById("lightboxThumbs");
-const lightboxCategory = document.getElementById("lightboxCategory");
-const lightboxName = document.getElementById("lightboxName");
-const lightboxDesc = document.getElementById("lightboxDesc");
-const lightboxPrice = document.getElementById("lightboxPrice");
-const lightboxWhatsapp = document.getElementById("lightboxWhatsapp");
-const WHATSAPP_NUMBER = "5547999674451"; // (47) 99967-4451, com código do país
+// ---------- Detalhes do vinho ----------
+// Cada vinho tem um endereço próprio (#vinho-<id>): dá para compartilhar,
+// e o botão voltar do celular fecha a janela em vez de sair do site.
+const detail = $("detail");
+const detailImg = $("detailImg");
+const detailStage = $("detailStage");
+const detailThumbs = $("detailThumbs");
+const WINE_HASH = "#vinho-";
 
 let galleryImages = [];
 let galleryIndex = 0;
@@ -235,95 +307,84 @@ let zoomScale = 1;
 let panX = 0;
 let panY = 0;
 
-function openLightbox(wine) {
-  const images = getImages(wine);
-  if (images.length === 0) return;
-
-  galleryImages = images;
-  galleryIndex = 0;
-  lightboxImg.alt = wine.name;
-  resetZoom();
-  updateLightboxImage();
-  buildLightboxThumbs();
-
-  lightboxCategory.textContent = wine.category || "";
-  lightboxName.textContent = `${wine.name}${wine.vintage ? " " + wine.vintage : ""}`;
-  lightboxDesc.textContent = wine.description || "";
-  const priceStr = Number(wine.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-  lightboxPrice.textContent = `R$ ${priceStr}`;
-
-  const wineLabel = `${wine.name}${wine.vintage ? " " + wine.vintage : ""}`;
-  const message = `Olá! Tenho interesse no vinho: ${wineLabel} (R$ ${priceStr}). Ainda está disponível?`;
-  lightboxWhatsapp.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-
-  lightbox.classList.remove("hidden");
-  lightboxContent.classList.remove("anim-in");
-  void lightboxContent.offsetWidth; // força reflow pra reiniciar a animação
-  lightboxContent.classList.add("anim-in");
+function goToWine(wine) {
+  history.pushState({ fromSite: true }, "", WINE_HASH + wine.id);
+  openDetail(wine);
 }
 
-function buildLightboxThumbs() {
-  const multi = galleryImages.length > 1;
-  lightboxThumbs.classList.toggle("hidden", !multi);
-  if (!multi) {
-    lightboxThumbs.innerHTML = "";
-    return;
+function syncDetailWithUrl() {
+  const id = location.hash.startsWith(WINE_HASH) ? location.hash.slice(WINE_HASH.length) : null;
+  const wine = id && visibleWines().find(w => w.id === id);
+  if (wine) {
+    openDetail(wine);
+  } else if (detail.open) {
+    detail.close();
+  } else if (id && loadState === "ready") {
+    history.replaceState(null, "", location.pathname + location.search);
+    showToast("Esse vinho não está mais disponível.");
   }
-  lightboxThumbs.innerHTML = galleryImages
-    .map((src, i) => `<img src="${src}" class="lightbox-thumb" data-index="${i}">`)
+}
+window.addEventListener("popstate", syncDetailWithUrl);
+
+document.querySelectorAll(".hero-bottle").forEach(a => a.addEventListener("click", e => {
+  const wine = visibleWines().find(w => w.id === a.dataset.wine);
+  e.preventDefault();
+  if (wine) goToWine(wine);
+}));
+
+function openDetail(wine) {
+  galleryImages = getImages(wine);
+  galleryIndex = 0;
+  detailImg.alt = `Garrafa de ${wineLabel(wine)}`;
+  detail.classList.toggle("no-image", galleryImages.length === 0);
+  detailThumbs.innerHTML = galleryImages.length < 2 ? "" : galleryImages
+    .map((src, i) => `<button type="button" data-index="${i}" aria-label="Foto ${i + 1}"><img src="${esc(src)}" alt=""></button>`)
     .join("");
+  showImage(0);
+
+  $("detailName").textContent = wine.name;
+  $("detailMeta").textContent = [wine.category, vintageOf(wine) && `safra ${vintageOf(wine)}`].filter(Boolean).join(", ");
+  $("detailDesc").textContent = wine.description || "";
+  $("detailPrice").textContent = formatPrice(wine.price);
+  const available = wine.stock > 0;
+  $("detailWhatsapp").classList.toggle("hidden", !available);
+  detail.querySelector(".hint").textContent = available ? "A mensagem já vai com o nome do vinho e o preço." : "Esgotado no momento.";
+  $("detailWhatsapp").href = orderLink(wine);
+  if (!detail.open) detail.showModal();
+  detail.querySelector(".detail-info").scrollTop = 0;
 }
 
-lightboxThumbs.addEventListener("click", (e) => {
-  const thumb = e.target.closest(".lightbox-thumb");
-  if (!thumb) return;
-  galleryIndex = parseInt(thumb.dataset.index, 10);
-  resetZoom();
-  updateLightboxImage();
-});
-
-function updateLightboxImage() {
-  lightboxImg.src = galleryImages[galleryIndex];
-  applyImgTransform();
-  const multi = galleryImages.length > 1;
-  lightboxCounter.textContent = multi ? `${galleryIndex + 1} / ${galleryImages.length}` : "";
-  lightboxPrev.classList.toggle("hidden", !multi);
-  lightboxNext.classList.toggle("hidden", !multi);
-
-  lightboxThumbs.querySelectorAll(".lightbox-thumb").forEach((thumb, i) => {
-    thumb.classList.toggle("active", i === galleryIndex);
-  });
-}
-
-function nextImage() {
-  galleryIndex = (galleryIndex + 1) % galleryImages.length;
-  resetZoom();
-  updateLightboxImage();
-}
-
-function prevImage() {
-  galleryIndex = (galleryIndex - 1 + galleryImages.length) % galleryImages.length;
-  resetZoom();
-  updateLightboxImage();
-}
-
-function closeLightbox() {
-  lightbox.classList.add("hidden");
-  lightboxImg.src = "";
+detail.addEventListener("close", () => {
+  detailImg.removeAttribute("src");
   galleryImages = [];
-}
-
-document.getElementById("closeLightbox").addEventListener("click", closeLightbox);
-lightboxNext.addEventListener("click", nextImage);
-lightboxPrev.addEventListener("click", prevImage);
-lightbox.addEventListener("click", (e) => {
-  if (e.target === lightbox) closeLightbox();
+  if (!location.hash.startsWith(WINE_HASH)) return;
+  if (history.state?.fromSite) history.back();
+  else history.replaceState(null, "", location.pathname + location.search);
 });
-document.addEventListener("keydown", (e) => {
-  if (lightbox.classList.contains("hidden")) return;
-  if (e.key === "Escape") closeLightbox();
-  if (e.key === "ArrowRight" && zoomScale === 1) nextImage();
-  if (e.key === "ArrowLeft" && zoomScale === 1) prevImage();
+
+function showImage(index) {
+  const total = galleryImages.length;
+  resetZoom();
+  $("detailPrev").classList.toggle("hidden", total < 2);
+  $("detailNext").classList.toggle("hidden", total < 2);
+  if (total === 0) return;
+  galleryIndex = (index + total) % total;
+  detailImg.src = galleryImages[galleryIndex];
+  detailThumbs.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === galleryIndex));
+}
+const nextImage = () => showImage(galleryIndex + 1);
+const prevImage = () => showImage(galleryIndex - 1);
+
+$("detailNext").addEventListener("click", nextImage);
+$("detailPrev").addEventListener("click", prevImage);
+detailThumbs.addEventListener("click", e => {
+  const thumb = e.target.closest("button");
+  if (thumb) showImage(Number(thumb.dataset.index));
+});
+detail.addEventListener("keydown", e => {
+  if (zoomScale !== 1 || galleryImages.length < 2) return;
+  if (e.key === "ArrowRight") nextImage();
+  if (e.key === "ArrowLeft") prevImage();
 });
 
 // ---------- Zoom ----------
@@ -332,35 +393,35 @@ const ZOOM_MIN = 1;
 const ZOOM_MAX = 3.5;
 
 function applyImgTransform() {
-  lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-  lightboxImg.classList.toggle("is-zoomed", zoomScale > 1);
+  detailImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+  detailImg.classList.toggle("is-zoomed", zoomScale > 1);
 }
 
 function resetZoom() {
   zoomScale = 1;
   panX = 0;
   panY = 0;
-  lightboxImg.style.transition = "none";
+  detailImg.style.transition = "none";
   applyImgTransform();
 }
 
 function clampPan() {
   // Limita o quanto dá pra arrastar a imagem ampliada pra fora da área visível
-  const stageRect = lightboxStage.getBoundingClientRect();
+  const stageRect = detailStage.getBoundingClientRect();
   const maxX = (stageRect.width * (zoomScale - 1)) / 2;
   const maxY = (stageRect.height * (zoomScale - 1)) / 2;
   panX = Math.max(-maxX, Math.min(maxX, panX));
   panY = Math.max(-maxY, Math.min(maxY, panY));
 }
 
-// Clique alterna entre normal e ampliado; roda do mouse ajusta o zoom aos poucos
-lightboxImg.addEventListener("wheel", (e) => {
+// Roda do mouse ajusta o zoom aos poucos
+detailImg.addEventListener("wheel", (e) => {
   e.preventDefault();
   const delta = e.deltaY < 0 ? 0.25 : -0.25;
   zoomScale = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoomScale + delta));
   if (zoomScale === 1) { panX = 0; panY = 0; }
   clampPan();
-  lightboxImg.style.transition = "transform 0.12s ease";
+  detailImg.style.transition = "transform 0.12s ease";
   applyImgTransform();
 }, { passive: false });
 
@@ -372,20 +433,20 @@ let dragMoved = false;
 let panStartX = 0;
 let panStartY = 0;
 
-lightboxStage.addEventListener("pointerdown", (e) => {
+detailStage.addEventListener("pointerdown", (e) => {
   dragStartX = e.clientX;
   dragStartY = e.clientY;
   panStartX = panX;
   panStartY = panY;
   dragging = true;
   dragMoved = false;
-  lightboxImg.style.transition = "none";
-  if (zoomScale > 1) lightboxImg.classList.add("is-panning");
+  detailImg.style.transition = "none";
+  if (zoomScale > 1) detailImg.classList.add("is-panning");
   // Mantém o arrasto funcionando mesmo se o mouse sair da área da foto
-  lightboxStage.setPointerCapture(e.pointerId);
+  detailStage.setPointerCapture(e.pointerId);
 });
 
-lightboxStage.addEventListener("pointermove", (e) => {
+detailStage.addEventListener("pointermove", (e) => {
   if (!dragging || dragStartX === null) return;
   const deltaX = e.clientX - dragStartX;
   const deltaY = e.clientY - dragStartY;
@@ -397,7 +458,7 @@ lightboxStage.addEventListener("pointermove", (e) => {
     clampPan();
     applyImgTransform();
   } else if (galleryImages.length > 1) {
-    lightboxImg.style.transform = `translateX(${deltaX}px)`;
+    detailImg.style.transform = `translateX(${deltaX}px)`;
   }
 });
 
@@ -406,10 +467,10 @@ function endDrag(e) {
   const deltaX = e.clientX - dragStartX;
   dragging = false;
   dragStartX = null;
-  lightboxImg.classList.remove("is-panning");
-  lightboxImg.style.transition = "transform 0.2s ease";
-  if (e.pointerId !== undefined && lightboxStage.hasPointerCapture(e.pointerId)) {
-    lightboxStage.releasePointerCapture(e.pointerId);
+  detailImg.classList.remove("is-panning");
+  detailImg.style.transition = "transform 0.2s ease";
+  if (e.pointerId !== undefined && detailStage.hasPointerCapture(e.pointerId)) {
+    detailStage.releasePointerCapture(e.pointerId);
   }
 
   if (zoomScale > 1) {
@@ -419,19 +480,19 @@ function endDrag(e) {
   if (galleryImages.length > 1 && Math.abs(deltaX) > 60) {
     deltaX < 0 ? nextImage() : prevImage();
   } else {
-    lightboxImg.style.transform = "translateX(0px)";
+    detailImg.style.transform = "translateX(0px)";
   }
 }
 
-lightboxStage.addEventListener("pointerup", endDrag);
-lightboxStage.addEventListener("pointerleave", (e) => {
+detailStage.addEventListener("pointerup", endDrag);
+detailStage.addEventListener("pointerleave", (e) => {
   if (dragging) endDrag(e);
 });
 
 // Clique simples (sem arrastar) alterna o zoom
-lightboxStage.addEventListener("click", () => {
+detailStage.addEventListener("click", () => {
   if (dragMoved) return;
-  lightboxImg.style.transition = "transform 0.2s ease";
+  detailImg.style.transition = "transform 0.2s ease";
   if (zoomScale > 1) {
     resetZoom();
   } else {
@@ -440,7 +501,13 @@ lightboxStage.addEventListener("click", () => {
   }
 });
 
-// ---------- Auth ----------
+// ---------- Login da equipe ----------
+const loginModal = $("loginModal");
+const loginForm = $("loginForm");
+const loginError = $("loginError");
+const staffToggle = $("staffToggle");
+
+const userName = () => currentUser.email.split("@")[0];
 
 async function refreshSession() {
   const { data } = await client.auth.getSession();
@@ -449,16 +516,11 @@ async function refreshSession() {
 }
 
 function updateStaffUI() {
-  if (currentUser) {
-    staffToggle.textContent = currentUser.email.split("@")[0] + " · Sair";
-    staffToggle.classList.add("logged-in");
-    addWineBtn.classList.remove("hidden");
-  } else {
-    staffToggle.textContent = "Área da equipe";
-    staffToggle.classList.remove("logged-in");
-    addWineBtn.classList.add("hidden");
-  }
-  renderGrid();
+  $("staffLabel").textContent = currentUser ? `Sair (${userName()})` : "Área da equipe";
+  staffToggle.setAttribute("aria-label", $("staffLabel").textContent);
+  staffToggle.classList.toggle("logged-in", !!currentUser);
+  $("staffBar").classList.toggle("hidden", !currentUser);
+  renderAll();
 }
 
 staffToggle.addEventListener("click", async () => {
@@ -469,13 +531,9 @@ staffToggle.addEventListener("click", async () => {
     await loadWines();
     showToast("Sessão encerrada.");
   } else {
-    loginModal.classList.remove("hidden");
+    loginError.classList.add("hidden");
+    loginModal.showModal();
   }
-});
-
-document.getElementById("closeLogin").addEventListener("click", () => {
-  loginModal.classList.add("hidden");
-  loginError.classList.add("hidden");
 });
 
 const togglePasswordBtn = document.getElementById("togglePassword");
@@ -489,49 +547,64 @@ togglePasswordBtn.addEventListener("click", () => {
 
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
+  const submitBtn = loginForm.querySelector("[type=submit]");
+  submitBtn.disabled = true;
+  loginError.classList.add("hidden");
+  const { data, error } = await client.auth.signInWithPassword({
+    email: $("loginEmail").value.trim(),
+    password: loginPasswordInput.value,
+  });
+  submitBtn.disabled = false;
 
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) {
-    loginError.textContent = "E-mail ou senha incorretos.";
+    loginError.textContent = error.status === 400
+      ? "E-mail ou senha incorretos."
+      : "Não foi possível entrar agora. Tente de novo em instantes.";
     loginError.classList.remove("hidden");
     return;
   }
   currentUser = data.user;
-  loginModal.classList.add("hidden");
-  loginError.classList.add("hidden");
+  loginModal.close();
   loginForm.reset();
   updateStaffUI();
   await loadWines();
-  showToast(`Bem-vindo(a), ${currentUser.email.split("@")[0]}!`);
+  showToast(`Olá, ${userName()}!`);
 });
 
-// ---------- Sales ----------
+// ---------- Vendas ----------
+const saleModal = $("saleModal");
+const saleForm = $("saleForm");
+const saleQty = $("saleQty");
+const saleError = $("saleError");
+let saleTargetWine = null;
 
 function openSaleModal(wine) {
   saleTargetWine = wine;
-  saleWineName.textContent = `Registrar venda — ${wine.name}`;
-  saleStockHint.textContent = `Estoque atual: ${wine.stock} unidade(s)`;
+  $("saleWineName").textContent = wineLabel(wine);
+  $("saleStockHint").textContent = `Estoque atual: ${wine.stock} ${wine.stock === 1 ? "unidade" : "unidades"}`;
   saleQty.max = wine.stock;
   saleQty.value = 1;
-  saleModal.classList.remove("hidden");
+  saleError.classList.add("hidden");
+  saleModal.showModal();
 }
 
-document.getElementById("closeSale").addEventListener("click", () => {
-  saleModal.classList.add("hidden");
-});
+function showSaleError(msg) {
+  saleError.textContent = msg;
+  saleError.classList.remove("hidden");
+}
 
 saleForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!saleTargetWine || !currentUser) return;
 
   const qty = parseInt(saleQty.value, 10);
-  if (qty < 1 || qty > saleTargetWine.stock) {
-    showToast("Quantidade inválida.");
+  if (!(qty >= 1 && qty <= saleTargetWine.stock)) {
+    showSaleError("Quantidade inválida.");
     return;
   }
 
+  const submitBtn = saleForm.querySelector("[type=submit]");
+  submitBtn.disabled = true;
   const newStock = saleTargetWine.stock - qty;
 
   const { error: updateError } = await client
@@ -540,21 +613,26 @@ saleForm.addEventListener("submit", async (e) => {
     .eq("id", saleTargetWine.id);
 
   if (updateError) {
-    showToast("Erro ao atualizar estoque.");
+    submitBtn.disabled = false;
+    showSaleError("Erro ao atualizar estoque. Tente de novo.");
     console.error(updateError);
     return;
   }
 
-  await client.from("sales").insert({
+  const { error: logError } = await client.from("sales").insert({
     wine_id: saleTargetWine.id,
     wine_name: saleTargetWine.name,
     sold_by: currentUser.email,
   });
+  if (logError) console.error(logError);
 
+  submitBtn.disabled = false;
   saleTargetWine.stock = newStock;
-  saleModal.classList.add("hidden");
-  renderGrid();
-  showToast(`Venda registrada: ${qty}x ${saleTargetWine.name}`);
+  saleModal.close();
+  renderAll();
+  showToast(logError
+    ? "Estoque atualizado, mas a venda não entrou no histórico."
+    : `Venda registrada: ${qty}x ${saleTargetWine.name}`);
 });
 
 // ---------- Edit wine (com múltiplas fotos) ----------
@@ -601,13 +679,13 @@ async function shrinkPhoto(photo) {
 
 function renderEditPhotos() {
   editPhotosGrid.innerHTML = editPhotos.map((p, i) => `
-    <div class="edit-photo-thumb">
-      <img src="${p.type === "existing" ? p.url : p.previewUrl}">
-      <button type="button" class="remove-photo-btn" data-index="${i}" aria-label="Remover foto">&times;</button>
+    <div class="edit-photo">
+      <img src="${esc(p.type === "existing" ? p.url : p.previewUrl)}" alt="Foto ${i + 1}">
+      <button type="button" class="remove-photo" data-index="${i}" aria-label="Remover foto">&times;</button>
     </div>
   `).join("");
 
-  editPhotosGrid.querySelectorAll(".remove-photo-btn").forEach(btn => {
+  editPhotosGrid.querySelectorAll(".remove-photo").forEach(btn => {
     btn.addEventListener("click", () => {
       editPhotos.splice(parseInt(btn.dataset.index, 10), 1);
       renderEditPhotos();
@@ -620,9 +698,7 @@ function openEditModal(wine) {
   editPhotos = wine ? getImages(wine).map(url => ({ type: "existing", url })) : [];
 
   document.getElementById("editModalTitle").textContent = wine ? "Editar vinho" : "Adicionar vinho";
-  document.getElementById("editModalSub").textContent = wine
-    ? "Altere as informações e/ou a foto do anúncio."
-    : "Preencha os dados do novo vinho.";
+  document.getElementById("categoryList").innerHTML = categories().map(c => `<option value="${esc(c)}">`).join("");
 
   document.getElementById("editName").value = wine ? wine.name : "";
   document.getElementById("editVintage").value = wine ? (wine.vintage || "") : "";
@@ -634,12 +710,8 @@ function openEditModal(wine) {
   editImageStatus.textContent = "";
   editError.classList.add("hidden");
   renderEditPhotos();
-  editModal.classList.remove("hidden");
+  editModal.showModal();
 }
-
-document.getElementById("closeEdit").addEventListener("click", () => {
-  editModal.classList.add("hidden");
-});
 
 addWineBtn.addEventListener("click", () => openEditModal(null));
 
@@ -688,7 +760,7 @@ editForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!currentUser) return;
 
-  const submitBtn = editForm.querySelector(".primary-btn");
+  const submitBtn = editForm.querySelector("[type=submit]");
   submitBtn.disabled = true;
   submitBtn.textContent = "Salvando...";
 
@@ -751,9 +823,8 @@ editForm.addEventListener("submit", async (e) => {
     if (updateError) throw updateError;
 
     Object.assign(editTargetWine, updates);
-    editModal.classList.add("hidden");
-    buildFilterChips();
-    renderGrid();
+    editModal.close();
+    renderAll();
     showToast(isNew ? "Vinho adicionado ao catálogo!" : "Vinho atualizado com sucesso!");
   } catch (err) {
     console.error(err);
@@ -765,46 +836,18 @@ editForm.addEventListener("submit", async (e) => {
   }
 });
 
-// ---------- Search ----------
-searchInput.addEventListener("input", renderGrid);
-
-// ---------- Cursor personalizado ----------
-const cursorDot = document.querySelector(".cursor-dot");
-const CURSOR_HOVER_SELECTOR =
-  "button, a, .chip, .bottle-photo, .wine-card, .staff-btn, .sell-btn, .edit-btn, " +
-  ".primary-btn, .modal-close, .lightbox-nav, .lightbox-close, " +
-  ".remove-photo-btn, .toggle-password, .theme-toggle";
-
-if (cursorDot && window.matchMedia("(hover: hover)").matches) {
-  document.addEventListener("mousemove", (e) => {
-    cursorDot.style.left = `${e.clientX}px`;
-    cursorDot.style.top = `${e.clientY}px`;
-  });
-
-  document.addEventListener("mouseover", (e) => {
-    if (e.target.closest(CURSOR_HOVER_SELECTOR)) {
-      document.body.classList.add("cursor-hovering");
-    }
-  });
-
-  document.addEventListener("mouseout", (e) => {
-    if (e.target.closest(CURSOR_HOVER_SELECTOR)) {
-      document.body.classList.remove("cursor-hovering");
-    }
-  });
-}
-
-// ---------- Realtime sync (mantém estoque e fotos atualizados entre os 3 usuários) ----------
+// ---------- Tempo real (mantém estoque e fotos iguais para a equipe) ----------
 client
   .channel("wines-changes")
   .on("postgres_changes", { event: "UPDATE", schema: "public", table: "wines" }, (payload) => {
-    const idx = wines.findIndex(w => w.id === payload.new.id);
-    if (idx !== -1) {
-      wines[idx] = { ...wines[idx], ...payload.new };
-      renderGrid();
+    const wine = wines.find(w => w.id === payload.new.id);
+    if (wine) {
+      Object.assign(wine, payload.new);
+      renderAll();
     }
   })
   .subscribe();
 
-// ---------- Init ----------
+// ---------- Início ----------
+renderGrid();
 refreshSession().then(loadWines);

@@ -53,6 +53,11 @@ A `anon key` é segura para expor no front-end: o controle de acesso real
 está nas políticas RLS que o script SQL já configurou (leitura pública,
 escrita só para quem estiver logado).
 
+### Número do WhatsApp
+
+No mesmo `config.js`, `WHATSAPP_NUMBER` define quem recebe os pedidos
+(55 + DDD + número, só dígitos). O site inteiro usa esse valor.
+
 ## 5. Subir para o GitHub
 
 ```bash
@@ -78,7 +83,10 @@ git push -u origin main
 
 - **Clientes/visitantes**: acessam o link e veem o catálogo com busca e
   filtro por categoria (Malbec, Cabernet, Blend, etc). Vinhos esgotados
-  aparecem com um carimbo "Esgotado".
+  não aparecem para o público.
+- **Pedidos**: cada vinho tem um botão **Pedir**, que abre o WhatsApp com a
+  mensagem pronta (nome, safra e preço). Cada vinho também tem um link
+  próprio, que aparece no endereço quando ele está aberto.
 - **Equipe**: clica em **"Área da equipe"**, entra com e-mail e senha, e
   passa a ver o botão **"Marcar venda"** em cada vinho, informando a
   quantidade vendida. O estoque é descontado na hora e sincroniza
@@ -104,8 +112,9 @@ vinho correspondente.
 ```
 wine-catalog/
 ├── index.html          # estrutura da página
-├── style.css           # visual (tema carta de vinhos, preto e branco + bordô)
-├── app.js              # lógica: carrega vinhos, login, registra vendas
-├── config.js           # suas credenciais do Supabase (preencher)
+├── style.css           # visual (rubi e branco, com tema escuro)
+├── app.js              # lógica: carrega vinhos, pedidos, login, registra vendas
+├── config.js           # credenciais do Supabase e número do WhatsApp
+├── assets/             # garrafas recortadas da abertura e imagem de compartilhamento
 └── supabase-setup.sql  # estrutura do banco, regras de acesso e fotos
 ```
