@@ -23,7 +23,8 @@ tempo real.
 2. Abra o arquivo `supabase-setup.sql` deste projeto, copie todo o conteúdo
    e cole no editor.
 3. Clique em **Run**. Isso cria as tabelas `wines` e `sales`, as políticas
-   de segurança (RLS) e já popula o catálogo com os 21 vinhos do PDF.
+   de segurança (RLS), o espaço das fotos e a
+   atualização ao vivo. O catálogo começa vazio.
 
 ## 3. Criar os 3 usuários da equipe
 
@@ -106,5 +107,5 @@ wine-catalog/
 ├── style.css           # visual (tema carta de vinhos, preto e branco + bordô)
 ├── app.js              # lógica: carrega vinhos, login, registra vendas
 ├── config.js           # suas credenciais do Supabase (preencher)
-└── supabase-setup.sql  # schema do banco + seed com os 21 vinhos
+└── supabase-setup.sql  # estrutura do banco, regras de acesso e fotos
 ```
